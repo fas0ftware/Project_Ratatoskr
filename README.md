@@ -1,7 +1,7 @@
 # Ratatoskr
 
 [![CI](https://github.com/fas0ftware/Project_Ratatoskr/actions/workflows/ci.yml/badge.svg)](https://github.com/fas0ftware/Project_Ratatoskr/actions/workflows/ci.yml)
-![Version](https://img.shields.io/badge/version-2.1.0-blue)
+![Version](https://img.shields.io/badge/version-2.1.1-blue)
 ![Python](https://img.shields.io/badge/python-3.10%2B-yellow)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
@@ -35,6 +35,8 @@ python main.py --to Alice --to "Family" --file note.txt --at 21:30
 printf 'line 1\nline 2' | python main.py Alice -
 python main.py Alice "hi" --dry-run
 ```
+
+The name must be the chat's name exactly as WhatsApp shows it (`Alice`, not `ali` or `Ali`): Ratatoskr opens only a search result with that exact title, and sends nothing to a name it cannot find (`could not send to …`).
 
 On the first run, scan the QR code in the window that opens. The session is stored in `~/.ratatoskr_profile` (created with mode 0700; override with `--profile` or `RATATOSKR_PROFILE`), so later runs need no scan. `tools/smoke_whatsapp_web.py` opens WhatsApp Web in a clean Chrome to check that Selenium works.
 
@@ -72,6 +74,8 @@ python -m pytest -v
 - The profile folder holds your logged-in WhatsApp session: keep it private and never commit it.
 
 ## Changelog
+
+- **2.1.1** – Safety: the chat is chosen by its exact name. Before, the name was typed into WhatsApp's search and Enter opened the first result, so `Ali` could open `Alice` and the message went to the wrong person. A name with no exact match now sends nothing.
 
 - **2.1.0** – Ratatoskr Web: compose with a live preview, schedule, dry-run and send from the browser, job list with cancel.
 
