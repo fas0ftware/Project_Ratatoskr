@@ -13,13 +13,29 @@ import os
 import sys
 import time
 
-__version__ = "2.1.0"
+__version__ = "2.1.1"
 
 DEFAULT_PROFILE = os.path.join(os.path.expanduser("~"), ".ratatoskr_profile")
 MAX_TOTAL = 20          # messages per run, all contacts together: this is not a spam tool
 MAX_LENGTH = 4000
 SEARCH_BOX = '//div[@contenteditable="true"][@data-tab="3"]'
 MESSAGE_BOX = '//footer//div[@contenteditable="true"]'
+# A search result whose title is exactly the name given. Pressing Enter instead opened the
+# first result, so "Ali" could open "Alice" and the message went to someone else.
+RESULT = '//div[@id="pane-side"]//span[@title={}]'
+
+
+def xpath_literal(text: str) -> str:
+    """A string as an XPath 1.0 literal; names may hold either kind of quote."""
+    if '"' not in text:
+        return f'"{text}"'
+    if "'" not in text:
+        return f"'{text}'"
+    return "concat(" + ", '\"', ".join(f'"{part}"' for part in text.split('"')) + ")"
+
+
+def result_xpath(contact: str) -> str:
+    return RESULT.format(xpath_literal(contact))
 
 
 def default_profile_dir(environ=os.environ):
@@ -43,7 +59,7 @@ def is_bmp(text: str) -> bool:
 
 def parse_args(argv=None):
     p = argparse.ArgumentParser(prog="ratatoskr", description="Send WhatsApp Web messages with Selenium.")
-    p.add_argument("contact", nargs="?", help="exact name of the contact or group (or use --to)")
+    p.add_argument("contact", nargs="?", help="exact name of the contact or group as WhatsApp shows it (or use --to)")
     p.add_argument("message", nargs="?", help="message text, or '-' to read it from stdin")
     p.add_argument("--to", action="append", default=[], help="recipient; repeat for several")
     p.add_argument("--file", help="read the message from a UTF-8 text file")
@@ -108,7 +124,8 @@ class WhatsApp:
         box.send_keys(self.keys.BACKSPACE)
         box.send_keys(contact)
         self.sleep(2)
-        box.send_keys(self.keys.ENTER)
+        # Only a chat with exactly this name; none found means nothing is sent (wait_for raises).
+        self.wait_for(result_xpath(contact)).click()
         self.wait_for(MESSAGE_BOX)
 
     def type_message(self, box, text: str) -> None:

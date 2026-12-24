@@ -86,14 +86,33 @@ class Driver:
 class WhatsAppFlowTests(unittest.TestCase):
     def setUp(self):
         self.log = []
-        elements = {main.SEARCH_BOX: Element(self.log, "search"), main.MESSAGE_BOX: Element(self.log, "box")}
-        self.app = main.WhatsApp(Driver(self.log), elements.__getitem__, Keys, sleep=lambda s: None)
+        self.elements = {main.SEARCH_BOX: Element(self.log, "search"), main.MESSAGE_BOX: Element(self.log, "box"),
+                         main.result_xpath("Alice"): Element(self.log, "result:Alice")}
+
+        def wait_for(xpath):
+            if xpath not in self.elements:
+                raise TimeoutError(xpath)  # what WebDriverWait does when nothing matches
+            return self.elements[xpath]
+        self.app = main.WhatsApp(Driver(self.log), wait_for, Keys, sleep=lambda s: None)
 
     def test_send_opens_chat_and_sends_each_copy(self):
         self.assertEqual(self.app.send("Alice", "hi", repeat=2, delay=1), 2)
         typed = [t for who, t in self.log if who == "search" and t != "click"]
-        self.assertEqual(typed, ["<CTRL>a", "<BS>", "Alice", "<ENTER>"])
+        self.assertEqual(typed, ["<CTRL>a", "<BS>", "Alice"], "no Enter in the search: it opens the first result")
+        self.assertIn(("result:Alice", "click"), self.log)
         self.assertEqual([t for who, t in self.log if who == "box"].count("<ENTER>"), 2)
+
+    def test_a_name_without_an_exact_match_sends_nothing(self):
+        # "Ali" would find "Alice" in WhatsApp's search; only an exact title may be opened.
+        with self.assertRaises(TimeoutError):
+            self.app.send("Ali", "hi", repeat=1, delay=1)
+        self.assertFalse([t for who, t in self.log if who == "box"])
+
+    def test_result_xpath_quotes_any_name(self):
+        self.assertEqual(main.result_xpath("Alice"), '//div[@id="pane-side"]//span[@title="Alice"]')
+        self.assertTrue(main.result_xpath('Bob "B"').endswith("[@title='Bob \"B\"']"))
+        self.assertTrue(main.result_xpath("Ali's").endswith("[@title=\"Ali's\"]"))
+        self.assertEqual(main.xpath_literal("a\"b'c"), "concat(\"a\", '\"', \"b'c\")")
 
     def test_multiline_uses_shift_enter(self):
         self.app.type_message(Element(self.log, "box"), "one\n\nthree")
